@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<title>2026 Goal Tracker</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #14171f;
+    --panel-2: #1b1f2a;
+    --line: #262b38;
+    --text: #e8ecf3;
+    --muted: #8a93a6;
+    --accent: #6ea8ff;
+    --good: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --pushups: #f472b6;
+    --kb: #60a5fa;
+    --meals: #34d399;
+    --elev: #fbbf24;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px; line-height: 1.4;
+    overscroll-behavior-y: contain;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  input[type=number], input[type=date], input[type=text] {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 12px;
+    width: 100%;
+    -webkit-appearance: none;
+  }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: transform .05s ease, background .15s ease;
+  }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); color: #0b0d12; border-color: var(--accent); font-weight: 600; }
+  button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  button.ghost { background: transparent; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grid { display: grid; gap: 12px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .tiny { font-size: 12px; }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.good { color: var(--good); border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.08); }
+  .pill.warn { color: var(--warn); border-color: rgba(251,191,36,.4); background: rgba(251,191,36,.08); }
+  .pill.bad  { color: var(--bad);  border-color: rgba(248,113,113,.4); background: rgba(248,113,113,.08); }
+
+  .app {
+    max-width: 720px; margin: 0 auto;
+    padding: 14px 14px 96px 14px;
+  }
+  header.app-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 6px 0 16px 0;
+  }
+  header.app-header h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  header.app-header .sub { color: var(--muted); font-size: 13px; }
+
+  /* tabs (sticky bottom on phone) */
+  nav.tabs {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(11,13,18,.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+    display: flex;
+    z-index: 50;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav.tabs button {
+    flex: 1; background: transparent; border: 0; border-radius: 0;
+    color: var(--muted); padding: 12px 4px; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  nav.tabs button.active { color: var(--accent); }
+  nav.tabs .icon { font-size: 18px; line-height: 1; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .panel + .panel { margin-top: 12px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px 0; color: var(--muted); font-weight: 600; letter-spacing: .3px; text-transform: uppercase; }
+  .panel h3 { font-size: 16px; margin: 0 0 6px 0; }
+
+  /* Goal cards */
+  .goal-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .goal-card .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .goal-card .title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+  .goal-card .nums { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .goal-card .big { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+  .goal-card .of { color: var(--muted); font-size: 14px; }
+  .progress {
+    height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; position: relative;
+  }
+  .progress > .fill { height: 100%; border-radius: 999px; transition: width .3s ease; }
+  .progress > .pace-mark {
+    position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); opacity: .7;
+  }
+  .stats-row { display: flex; justify-content: space-between; margin-top: 10px; gap: 10px; flex-wrap: wrap; }
+  .stat { font-size: 12px; color: var(--muted); }
+  .stat b { color: var(--text); font-weight: 600; }
+
+  /* Goal grid */
+  .goals-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 560px) { .goals-grid { grid-template-columns: 1fr 1fr; } }
+
+  /* Today entry */
+  .field-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px; }
+  .quick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .quick-row button { padding: 8px 12px; font-size: 14px; }
+
+  /* KB rep counter */
+  .rep-counter {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+  }
+  .rep-counter .reps {
+    font-size: 56px; font-weight: 800; letter-spacing: -2px; line-height: 1;
+    color: var(--text); margin: 6px 0;
+  }
+  .rep-counter .lbs { color: var(--muted); margin-bottom: 12px; }
+  .rep-counter .controls { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 8px; }
+  .rep-counter .tap {
+    background: var(--kb); color: #0b0d12; border-color: var(--kb);
+    font-weight: 700; font-size: 18px; padding: 18px 0;
+  }
+
+  /* Days list */
+  .day-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel-2);
+    margin-bottom: 6px; cursor: pointer;
+  }
+  .day-row:hover { background: #20253259; }
+  .day-row .date { font-weight: 600; }
+  .day-row .summary { color: var(--muted); font-size: 12px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: none; align-items: flex-end; justify-content: center;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel); border-top: 1px solid var(--line);
+    border-radius: 18px 18px 0 0;
+    width: 100%; max-width: 720px; max-height: 92vh; overflow-y: auto;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 720px) {
+    .modal-backdrop { align-items: center; }
+    .modal { border-radius: 18px; max-height: 90vh; }
+  }
+  .modal h3 { margin-top: 0; }
+  .modal .field { margin-bottom: 12px; }
+  .modal .actions { display: flex; gap: 8px; justify-content: space-between; margin-top: 14px; }
+
+  /* Sparkline */
+  .spark { width: 100%; height: 80px; }
+
+  /* Helpers */
+  hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  details { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  details > summary { cursor: pointer; }
+  .toast {
+    position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
+    background: #1b1f2a; border: 1px solid var(--line); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+    opacity: 0; transition: opacity .2s ease, transform .2s ease;
+    z-index: 200; pointer-events: none; font-size: 14px;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, -8px); }
+  .kb-set-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+  .kb-set-row:last-child { border-bottom: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <div>
+      <h1 id="app-title">2026 Goal Tracker</h1>
+      <div class="sub" id="app-sub"></div>
+    </div>
+    <div class="row">
+      <span class="pill" id="streak-pill" title="Days logged">—</span>
+    </div>
+  </header>
+
+  <main id="view"></main>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="dashboard" class="active"><span class="icon">▤</span><span>Dashboard</span></button>
+  <button data-tab="today"><span class="icon">＋</span><span>Today</span></button>
+  <button data-tab="days"><span class="icon">☰</span><span>Days</span></button>
+  <button data-tab="settings"><span class="icon">⚙</span><span>Settings</span></button>
+</nav>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* -------------------- Seed data (your CSV import) -------------------- */
+const SEED_DAYS = {"2026-01-01":{"pushups":100,"kbLbs":1320,"meals":2,"elevationFt":1000,"kbSets":[]},"2026-01-02":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-03":{"pushups":100,"kbLbs":1320,"meals":2,"elevationFt":1000,"kbSets":[]},"2026-01-04":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-05":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":1000,"kbSets":[]},"2026-01-06":{"pushups":40,"kbLbs":1320,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-07":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":1000,"kbSets":[]},"2026-01-08":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-09":{"pushups":100,"kbLbs":1320,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-10":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":1500,"kbSets":[]},"2026-01-11":{"pushups":100,"kbLbs":1320,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-12":{"pushups":100,"kbLbs":1320,"meals":1,"elevationFt":1500,"kbSets":[]},"2026-01-13":{"pushups":100,"kbLbs":1320,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-14":{"pushups":100,"kbLbs":1320,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-15":{"pushups":100,"kbLbs":1060,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-16":{"pushups":100,"kbLbs":1060,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-17":{"pushups":75,"kbLbs":742,"meals":1,"elevationFt":2000,"kbSets":[]},"2026-01-18":{"pushups":0,"kbLbs":0,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-19":{"pushups":100,"kbLbs":1484,"meals":2,"elevationFt":1000,"kbSets":[]},"2026-01-20":{"pushups":100,"kbLbs":1060,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-21":{"pushups":100,"kbLbs":1060,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-22":{"pushups":100,"kbLbs":1060,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-01-23":{"pushups":100,"kbLbs":1060,"meals":1,"elevationFt":1000,"kbSets":[]},"2026-01-24":{"pushups":100,"kbLbs":1060,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-25":{"pushups":100,"kbLbs":1060,"meals":2,"elevationFt":1000,"kbSets":[]},"2026-01-26":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":1000,"kbSets":[]},"2026-01-27":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":0,"kbSets":[]},"2026-01-28":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":1000,"kbSets":[]},"2026-01-29":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-30":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":0,"kbSets":[]},"2026-01-31":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":1500,"kbSets":[]},"2026-02-01":{"pushups":125,"kbLbs":1590,"meals":1,"elevationFt":500,"kbSets":[]},"2026-02-02":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":0,"kbSets":[]},"2026-02-03":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-04":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":500,"kbSets":[]},"2026-02-05":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-02-06":{"pushups":0,"kbLbs":0,"meals":1,"elevationFt":0,"kbSets":[]},"2026-02-07":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":500,"kbSets":[]},"2026-02-08":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":0,"kbSets":[]},"2026-02-09":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-02-10":{"pushups":100,"kbLbs":1590,"meals":1,"elevationFt":0,"kbSets":[]},"2026-02-11":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":500,"kbSets":[]},"2026-02-12":{"pushups":115,"kbLbs":1696,"meals":0,"elevationFt":500,"kbSets":[]},"2026-02-13":{"pushups":120,"kbLbs":1696,"meals":0,"elevationFt":500,"kbSets":[]},"2026-02-14":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-15":{"pushups":120,"kbLbs":1908,"meals":1,"elevationFt":2000,"kbSets":[]},"2026-02-16":{"pushups":120,"kbLbs":1908,"meals":1,"elevationFt":2000,"kbSets":[]},"2026-02-17":{"pushups":60,"kbLbs":954,"meals":1,"elevationFt":0,"kbSets":[]},"2026-02-18":{"pushups":120,"kbLbs":1908,"meals":1,"elevationFt":2000,"kbSets":[]},"2026-02-19":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-20":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":2000,"kbSets":[]},"2026-02-21":{"pushups":200,"kbLbs":1908,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-22":{"pushups":140,"kbLbs":1272,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-23":{"pushups":70,"kbLbs":1272,"meals":0,"elevationFt":500,"kbSets":[]},"2026-02-24":{"pushups":140,"kbLbs":1908,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-25":{"pushups":140,"kbLbs":2120,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-26":{"pushups":140,"kbLbs":2120,"meals":0,"elevationFt":0,"kbSets":[]},"2026-02-27":{"pushups":140,"kbLbs":2120,"meals":0,"elevationFt":2000,"kbSets":[]},"2026-02-28":{"pushups":140,"kbLbs":2120,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-01":{"pushups":140,"kbLbs":2650,"meals":1,"elevationFt":0,"kbSets":[]},"2026-03-02":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-03":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-04":{"pushups":140,"kbLbs":2650,"meals":1,"elevationFt":500,"kbSets":[]},"2026-03-05":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-06":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-07":{"pushups":140,"kbLbs":2650,"meals":1,"elevationFt":0,"kbSets":[]},"2026-03-08":{"pushups":105,"kbLbs":1590,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-09":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-10":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-11":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-12":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-13":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-14":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-15":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-16":{"pushups":50,"kbLbs":1590,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-17":{"pushups":70,"kbLbs":2650,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-18":{"pushups":140,"kbLbs":2650,"meals":1,"elevationFt":0,"kbSets":[]},"2026-03-19":{"pushups":70,"kbLbs":530,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-20":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-21":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-22":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-23":{"pushups":105,"kbLbs":1590,"meals":0,"elevationFt":500,"kbSets":[]},"2026-03-24":{"pushups":45,"kbLbs":530,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-25":{"pushups":75,"kbLbs":1325,"meals":1,"elevationFt":500,"kbSets":[]},"2026-03-26":{"pushups":120,"kbLbs":2120,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-27":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-28":{"pushups":50,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-29":{"pushups":50,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-03-30":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":500,"kbSets":[]},"2026-03-31":{"pushups":100,"kbLbs":2120,"meals":1,"elevationFt":0,"kbSets":[]},"2026-04-01":{"pushups":100,"kbLbs":2640,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-02":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-03":{"pushups":50,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-04":{"pushups":75,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-05":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-06":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-07":{"pushups":75,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-08":{"pushups":100,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-09":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-10":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-11":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-12":{"pushups":150,"kbLbs":2650,"meals":0,"elevationFt":2000,"kbSets":[]},"2026-04-13":{"pushups":125,"kbLbs":2120,"meals":1,"elevationFt":500,"kbSets":[]},"2026-04-14":{"pushups":150,"kbLbs":2650,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-04-15":{"pushups":50,"kbLbs":530,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-16":{"pushups":25,"kbLbs":0,"meals":1,"elevationFt":1500,"kbSets":[]},"2026-04-17":{"pushups":100,"kbLbs":1590,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-04-18":{"pushups":50,"kbLbs":0,"meals":0,"elevationFt":1000,"kbSets":[]},"2026-04-19":{"pushups":100,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-20":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":250,"kbSets":[]},"2026-04-21":{"pushups":50,"kbLbs":1060,"meals":0,"elevationFt":250,"kbSets":[]},"2026-04-22":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-23":{"pushups":150,"kbLbs":1060,"meals":1,"elevationFt":0,"kbSets":[]},"2026-04-24":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":2000,"kbSets":[]},"2026-04-25":{"pushups":50,"kbLbs":1060,"meals":0,"elevationFt":2000,"kbSets":[]},"2026-04-26":{"pushups":0,"kbLbs":0,"meals":0,"elevationFt":0,"kbSets":[]},"2026-04-27":{"pushups":0,"kbLbs":25,"meals":0,"elevationFt":0,"kbSets":[]}};
+
+/* -------------------- State & Storage -------------------- */
+const STORAGE_KEY = "goal-tracker-v1";
+
+const DEFAULT_STATE = {
+  goals: {
+    pushups: 25000,
+    kettlebellLbs: 250000,
+    meals: 200,
+    elevationFt: 100000
+  },
+  settings: {
+    defaultKbWeight: 35,        // lbs per rep
+    defaultKbBatchReps: 10,     // reps per "batch" tap
+    defaultPushupBatch: 25,     // pushups per "batch" tap
+    windowStart: "2026-01-01",
+    windowEnd: "2026-12-31"
+  },
+  days: {
+    // "YYYY-MM-DD": { pushups, kbLbs, kbSets:[{weight,reps}], meals, elevationFt }
+  }
+};
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      // First launch: seed with bundled CSV data
+      const fresh = structuredClone(DEFAULT_STATE);
+      fresh.days = structuredClone(SEED_DAYS);
+      return fresh;
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      goals:    { ...DEFAULT_STATE.goals,    ...(parsed.goals    || {}) },
+      settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+      days:     { ...(parsed.days || {}) }
+    };
+  } catch (e) {
+    console.error("loadState failed", e);
+    return structuredClone(DEFAULT_STATE);
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+
+/* -------------------- Helpers -------------------- */
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function fmtNum(n) {
+  if (n === null || n === undefined || isNaN(n)) return "0";
+  return Math.round(n).toLocaleString();
+}
+
+function dayCount(startISO, endISO) {
+  const s = new Date(startISO + "T00:00:00");
+  const e = new Date(endISO + "T00:00:00");
+  return Math.round((e - s) / 86400000) + 1;
+}
+
+function daysElapsed(startISO, endISO) {
+  // 1-indexed: today is day N
+  const s = new Date(startISO + "T00:00:00");
+  const t = new Date(todayISO() + "T00:00:00");
+  const e = new Date(endISO + "T00:00:00");
+  if (t < s) return 0;
+  if (t > e) return dayCount(startISO, endISO);
+  return Math.round((t - s) / 86400000) + 1;
+}
+
+function ensureDay(dateISO) {
+  if (!state.days[dateISO]) {
+    state.days[dateISO] = { pushups: 0, kbLbs: 0, kbSets: [], meals: 0, elevationFt: 0 };
+  }
+  return state.days[dateISO];
+}
+
+function totals() {
+  const t = { pushups: 0, kbLbs: 0, meals: 0, elevationFt: 0 };
+  for (const d of Object.values(state.days)) {
+    t.pushups     += Number(d.pushups || 0);
+    t.kbLbs       += Number(d.kbLbs || 0);
+    t.meals       += Number(d.meals || 0);
+    t.elevationFt += Number(d.elevationFt || 0);
+  }
+  return t;
+}
+
+function kbDayTotal(day) {
+  if (!day) return 0;
+  if (Array.isArray(day.kbSets) && day.kbSets.length > 0) {
+    return day.kbSets.reduce((sum, s) => sum + Number(s.weight || 0) * Number(s.reps || 0), 0);
+  }
+  return Number(day.kbLbs || 0);
+}
+
+function recomputeKb(day) {
+  day.kbLbs = kbDayTotal(day);
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => el.classList.remove("show"), 1700);
+}
+
+/* -------------------- Routing -------------------- */
+let currentTab = "dashboard";
+function setTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll("nav.tabs button").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === tab);
+  });
+  render();
+}
+document.querySelectorAll("nav.tabs button").forEach(b => {
+  b.addEventListener("click", () => setTab(b.dataset.tab));
+});
+
+/* -------------------- Render -------------------- */
+function render() {
+  document.getElementById("app-sub").textContent = subtitleForToday();
+  document.getElementById("streak-pill").textContent = `${Object.keys(state.days).length} days logged`;
+  const view = document.getElementById("view");
+  view.innerHTML = "";
+  if (currentTab === "dashboard") view.append(renderDashboard());
+  else if (currentTab === "today") view.append(renderToday());
+  else if (currentTab === "days") view.append(renderDays());
+  else if (currentTab === "settings") view.append(renderSettings());
+}
+
+function subtitleForToday() {
+  const days = daysElapsed(state.settings.windowStart, state.settings.windowEnd);
+  const total = dayCount(state.settings.windowStart, state.settings.windowEnd);
+  if (days <= 0) return `Window starts ${state.settings.windowStart}`;
+  if (days >= total) return `Window complete (${total} days)`;
+  return `Day ${days} of ${total} · ${total - days} days left`;
+}
+
+/* ---------- Dashboard ---------- */
+const GOALS_META = [
+  { key: "pushups",     label: "Pushups",            unit: "reps",  goalKey: "pushups",       color: "var(--pushups)" },
+  { key: "kbLbs",       label: "Kettlebell Volume",  unit: "lbs",   goalKey: "kettlebellLbs", color: "var(--kb)" },
+  { key: "meals",       label: "Meals Cooked",       unit: "meals", goalKey: "meals",         color: "var(--meals)" },
+  { key: "elevationFt", label: "Elevation",          unit: "ft",    goalKey: "elevationFt",   color: "var(--elev)" },
+];
+
+function renderDashboard() {
+  const root = document.createElement("div");
+  const t = totals();
+  const days = daysElapsed(state.settings.windowStart, state.settings.windowEnd);
+  const total = dayCount(state.settings.windowStart, state.settings.windowEnd);
+  const remainingDays = Math.max(1, total - days + 1);
+  const pacePct = Math.min(1, days / total);
+
+  const grid = document.createElement("div");
+  grid.className = "goals-grid";
+
+  for (const meta of GOALS_META) {
+    const goal = state.goals[meta.goalKey];
+    const value = t[meta.key];
+    const pct = goal > 0 ? Math.min(1, value / goal) : 0;
+    const expected = goal * pacePct;
+    const onPace = value >= expected;
+    const dailyNeeded = (goal - value) / remainingDays;
+
+    const card = document.createElement("div");
+    card.className = "goal-card";
+    card.innerHTML = `
+      <div class="head">
+        <div class="title"><span class="dot" style="background:${meta.color}"></span>${meta.label}</div>
+        <span class="pill ${onPace ? "good" : "warn"}">${onPace ? "On pace" : "Behind"}</span>
+      </div>
+      <div class="nums">
+        <div class="big">${fmtNum(value)}</div>
+        <div class="of">/ ${fmtNum(goal)} ${meta.unit}</div>
+      </div>
+      <div class="progress" title="${(pct*100).toFixed(1)}%">
+        <div class="fill" style="width:${pct*100}%; background:${meta.color}"></div>
+        <div class="pace-mark" style="left:${pacePct*100}%"></div>
+      </div>
+      <div class="stats-row">
+        <div class="stat">Pace: <b>${fmtNum(expected)}</b> ${meta.unit}</div>
+        <div class="stat">Need / day: <b>${fmtNum(Math.max(0, dailyNeeded))}</b></div>
+        <div class="stat">${(pct*100).toFixed(1)}% complete</div>
+      </div>
+    `;
+    grid.append(card);
+  }
+  root.append(grid);
+
+  // Sparkline panel — cumulative over days
+  const sparkPanel = document.createElement("div");
+  sparkPanel.className = "panel";
+  sparkPanel.style.marginTop = "12px";
+  sparkPanel.innerHTML = `<h2>Cumulative Progress</h2>`;
+  const sparkGrid = document.createElement("div");
+  sparkGrid.className = "grid";
+  sparkGrid.style.gridTemplateColumns = "1fr 1fr";
+  sparkGrid.style.gap = "10px";
+  for (const meta of GOALS_META) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div class="tiny muted" style="margin-bottom:4px">${meta.label}</div>`;
+    wrap.append(buildSparkline(meta));
+    sparkGrid.append(wrap);
+  }
+  sparkPanel.append(sparkGrid);
+  root.append(sparkPanel);
+
+  // Today snapshot
+  const day = state.days[todayISO()];
+  const todayPanel = document.createElement("div");
+  todayPanel.className = "panel";
+  todayPanel.innerHTML = `
+    <h2>Today (${todayISO()})</h2>
+    <div class="stats-row" style="margin-top:0">
+      <div class="stat">Pushups: <b>${fmtNum(day?.pushups || 0)}</b></div>
+      <div class="stat">Kettlebell: <b>${fmtNum(kbDayTotal(day))}</b> lbs</div>
+      <div class="stat">Meals: <b>${fmtNum(day?.meals || 0)}</b></div>
+      <div class="stat">Elevation: <b>${fmtNum(day?.elevationFt || 0)}</b> ft</div>
+    </div>
+    <div style="margin-top:10px">
+      <button class="primary" id="go-today">Log activity</button>
+    </div>
+  `;
+  todayPanel.querySelector("#go-today").addEventListener("click", () => setTab("today"));
+  root.append(todayPanel);
+
+  return root;
+}
+
+function buildSparkline(meta) {
+  const startDate = new Date(state.settings.windowStart + "T00:00:00");
+  const endDate   = new Date(state.settings.windowEnd   + "T00:00:00");
+  const total = dayCount(state.settings.windowStart, state.settings.windowEnd);
+  const tdy   = daysElapsed(state.settings.windowStart, state.settings.windowEnd);
+  const goal  = state.goals[meta.goalKey];
+
+  const series = [];
+  let cum = 0;
+  for (let i = 0; i < Math.max(1, tdy); i++) {
+    const d = new Date(startDate.getTime() + i * 86400000);
+    const iso = d.toISOString().slice(0,10);
+    const day = state.days[iso];
+    const v = meta.key === "kbLbs" ? kbDayTotal(day) : Number(day?.[meta.key] || 0);
+    cum += v;
+    series.push(cum);
+  }
+
+  const W = 300, H = 80, padX = 6, padY = 6;
+  const innerW = W - padX*2, innerH = H - padY*2;
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("class", "spark");
+  svg.setAttribute("preserveAspectRatio", "none");
+
+  // pace line (linear from 0 -> goal across full window)
+  const paceY1 = padY + innerH;
+  const paceY2 = padY + innerH - innerH * (Math.min(1, tdy/total));
+  const paceX1 = padX;
+  const paceX2 = padX + innerW * (tdy/total);
+  const pace = document.createElementNS("http://www.w3.org/2000/svg", "line");
+  pace.setAttribute("x1", paceX1); pace.setAttribute("y1", paceY1);
+  pace.setAttribute("x2", paceX2); pace.setAttribute("y2", paceY2);
+  pace.setAttribute("stroke", "rgba(232,236,243,.35)");
+  pace.setAttribute("stroke-dasharray", "3 3");
+  pace.setAttribute("stroke-width", "1");
+  svg.appendChild(pace);
+
+  // cumulative path
+  if (series.length > 0 && goal > 0) {
+    const points = series.map((v, i) => {
+      const x = padX + innerW * (i / Math.max(1, total - 1));
+      const y = padY + innerH - innerH * Math.min(1, v / goal);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+    const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    pl.setAttribute("points", points.join(" "));
+    pl.setAttribute("fill", "none");
+    pl.setAttribute("stroke", meta.color);
+    pl.setAttribute("stroke-width", "2");
+    pl.setAttribute("stroke-linejoin", "round");
+    pl.setAttribute("stroke-linecap", "round");
+    svg.appendChild(pl);
+  }
+
+  return svg;
+}
+
+/* ---------- Today screen ---------- */
+let kbCounter = { reps: 0 };
+
+function renderToday() {
+  const root = document.createElement("div");
+  const iso = todayISO();
+  const day = ensureDay(iso);
+
+  // Date selector / quick edit other day
+  const head = document.createElement("div");
+  head.className = "panel";
+  head.innerHTML = `
+    <h2>Quick Log</h2>
+    <div class="row" style="gap:8px">
+      <input type="date" id="entry-date" value="${iso}" />
+      <button id="open-edit">Edit this day</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Pick a different date to back-fill.</div>
+  `;
+  head.querySelector("#open-edit").addEventListener("click", () => {
+    const d = head.querySelector("#entry-date").value || iso;
+    openDayEditor(d);
+  });
+  head.querySelector("#entry-date").addEventListener("change", e => {
+    if (e.target.value !== iso) openDayEditor(e.target.value);
+  });
+  root.append(head);
+
+  // Pushups
+  const push = document.createElement("div");
+  push.className = "panel";
+  push.innerHTML = `
+    <h2><span class="dot" style="background:var(--pushups)"></span> Pushups today: <b id="push-val">${fmtNum(day.pushups)}</b></h2>
+    <div class="row" style="margin-bottom:10px">
+      <div style="flex:1">
+        <div class="field-label">Batch size</div>
+        <input type="number" id="push-batch" min="1" value="${state.settings.defaultPushupBatch}" inputmode="numeric"/>
+      </div>
+      <div style="flex:1">
+        <div class="field-label">Total today</div>
+        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)" id="push-tot">${fmtNum(day.pushups)}</div>
+      </div>
+    </div>
+    <button class="primary" id="push-batch-add" style="width:100%; padding:18px; font-size:18px; background:var(--pushups); border-color:var(--pushups); color:#0b0d12">
+      + Add batch (<span id="push-batch-label">${state.settings.defaultPushupBatch}</span>)
+    </button>
+    <div class="row" style="margin-top:10px">
+      <input type="number" min="1" id="push-input" placeholder="custom amount" inputmode="numeric" />
+      <button id="push-add">Add</button>
+      <button id="push-undo">Undo last</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Tip: set the batch to whatever you do in one set (e.g. 25), then tap once per set.</div>
+  `;
+  let lastPushAdd = 0;
+  function refreshPushView() {
+    const dn = state.days[todayISO()] || { pushups: 0 };
+    push.querySelector("#push-val").textContent = fmtNum(dn.pushups);
+    push.querySelector("#push-tot").textContent = fmtNum(dn.pushups);
+    const b = Number(push.querySelector("#push-batch").value || 0);
+    push.querySelector("#push-batch-label").textContent = fmtNum(b);
+  }
+  push.querySelector("#push-batch").addEventListener("input", () => {
+    const v = Math.max(1, Number(push.querySelector("#push-batch").value || 1));
+    state.settings.defaultPushupBatch = v;
+    saveState();
+    push.querySelector("#push-batch-label").textContent = fmtNum(v);
+  });
+  push.querySelector("#push-batch-add").addEventListener("click", () => {
+    const b = Math.max(1, Number(push.querySelector("#push-batch").value || 1));
+    addPushups(b); lastPushAdd = b;
+    refreshPushView();
+  });
+  push.querySelector("#push-add").addEventListener("click", () => {
+    const n = Number(push.querySelector("#push-input").value || 0);
+    if (n > 0) { addPushups(n); lastPushAdd = n; }
+    push.querySelector("#push-input").value = "";
+    refreshPushView();
+  });
+  push.querySelector("#push-undo").addEventListener("click", () => {
+    if (lastPushAdd > 0) { addPushups(-lastPushAdd); lastPushAdd = 0; refreshPushView(); }
+  });
+  root.append(push);
+
+  // Kettlebell — batch button
+  const kb = document.createElement("div");
+  kb.className = "panel";
+  kb.innerHTML = `
+    <h2><span class="dot" style="background:var(--kb)"></span> Kettlebell — today: <b id="kb-val">${fmtNum(kbDayTotal(day))}</b> lbs</h2>
+    <div class="row" style="margin-bottom:10px">
+      <div style="flex:1">
+        <div class="field-label">Weight (lbs)</div>
+        <input type="number" id="kb-weight" min="1" step="1" value="${state.settings.defaultKbWeight}" inputmode="numeric" />
+      </div>
+      <div style="flex:1">
+        <div class="field-label">Reps per batch</div>
+        <input type="number" id="kb-batch-reps" min="1" step="1" value="${state.settings.defaultKbBatchReps}" inputmode="numeric" />
+      </div>
+      <div style="flex:1">
+        <div class="field-label">Per batch</div>
+        <div style="padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)" id="kb-batchlbs">0</div>
+      </div>
+    </div>
+    <button class="primary" id="kb-batch-add" style="width:100%; padding:18px; font-size:18px; background:var(--kb); border-color:var(--kb); color:#0b0d12">
+      + Add batch (<span id="kb-batch-label">0 lbs</span>)
+    </button>
+    <div class="row" style="margin-top:10px">
+      <input type="number" id="kb-custom-reps" min="1" placeholder="custom reps" inputmode="numeric"/>
+      <button id="kb-custom-add">Add custom set</button>
+      <button id="kb-undo">Undo last</button>
+    </div>
+    <div style="margin-top:14px">
+      <div class="field-label">Sets logged today</div>
+      <div id="kb-sets-list"></div>
+    </div>
+  `;
+
+  function refreshKbPreview() {
+    const w = Number(kb.querySelector("#kb-weight").value || 0);
+    const r = Number(kb.querySelector("#kb-batch-reps").value || 0);
+    const lbs = w * r;
+    kb.querySelector("#kb-batchlbs").textContent = fmtNum(lbs);
+    kb.querySelector("#kb-batch-label").textContent = `${fmtNum(lbs)} lbs`;
+  }
+  function refreshKbSets() {
+    const list = kb.querySelector("#kb-sets-list");
+    const dayNow = ensureDay(todayISO());
+    list.innerHTML = "";
+    if (!dayNow.kbSets || dayNow.kbSets.length === 0) {
+      list.innerHTML = `<div class="tiny muted">No sets yet.</div>`;
+      return;
+    }
+    dayNow.kbSets.forEach((s, i) => {
+      const row = document.createElement("div");
+      row.className = "kb-set-row";
+      row.innerHTML = `
+        <div style="flex:1"><b>${fmtNum(s.weight)}</b> lbs × <b>${fmtNum(s.reps)}</b> reps = <b>${fmtNum(s.weight*s.reps)}</b> lbs</div>
+        <button class="ghost danger small" data-i="${i}">Remove</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => {
+        dayNow.kbSets.splice(i, 1);
+        recomputeKb(dayNow);
+        saveState();
+        refreshKbSets();
+        kb.querySelector("#kb-val").textContent = fmtNum(kbDayTotal(dayNow));
+      });
+      list.append(row);
+    });
+  }
+
+  kb.querySelector("#kb-weight").addEventListener("input", () => {
+    state.settings.defaultKbWeight = Math.max(0, Number(kb.querySelector("#kb-weight").value || 0));
+    saveState();
+    refreshKbPreview();
+  });
+  kb.querySelector("#kb-batch-reps").addEventListener("input", () => {
+    state.settings.defaultKbBatchReps = Math.max(0, Number(kb.querySelector("#kb-batch-reps").value || 0));
+    saveState();
+    refreshKbPreview();
+  });
+  kb.querySelector("#kb-batch-add").addEventListener("click", () => {
+    const w = Math.max(0, Number(kb.querySelector("#kb-weight").value || 0));
+    const r = Math.max(0, Number(kb.querySelector("#kb-batch-reps").value || 0));
+    if (w <= 0 || r <= 0) { showToast("Set weight and reps"); return; }
+    const dayNow = ensureDay(todayISO());
+    dayNow.kbSets = dayNow.kbSets || [];
+    dayNow.kbSets.push({ weight: w, reps: r });
+    recomputeKb(dayNow); saveState();
+    kb.querySelector("#kb-val").textContent = fmtNum(kbDayTotal(dayNow));
+    refreshKbSets();
+    showToast(`+${fmtNum(w*r)} lbs`);
+  });
+  kb.querySelector("#kb-custom-add").addEventListener("click", () => {
+    const w = Math.max(0, Number(kb.querySelector("#kb-weight").value || 0));
+    const r = Math.max(0, Number(kb.querySelector("#kb-custom-reps").value || 0));
+    if (w <= 0 || r <= 0) { showToast("Set weight and reps"); return; }
+    const dayNow = ensureDay(todayISO());
+    dayNow.kbSets = dayNow.kbSets || [];
+    dayNow.kbSets.push({ weight: w, reps: r });
+    recomputeKb(dayNow); saveState();
+    kb.querySelector("#kb-val").textContent = fmtNum(kbDayTotal(dayNow));
+    refreshKbSets();
+    kb.querySelector("#kb-custom-reps").value = "";
+    showToast(`+${fmtNum(w*r)} lbs`);
+  });
+  kb.querySelector("#kb-undo").addEventListener("click", () => {
+    const dayNow = ensureDay(todayISO());
+    if (dayNow.kbSets && dayNow.kbSets.length > 0) {
+      const removed = dayNow.kbSets.pop();
+      recomputeKb(dayNow); saveState();
+      kb.querySelector("#kb-val").textContent = fmtNum(kbDayTotal(dayNow));
+      refreshKbSets();
+      showToast(`Removed ${fmtNum(removed.weight * removed.reps)} lbs`);
+    }
+  });
+
+  refreshKbPreview();
+  refreshKbSets();
+  root.append(kb);
+
+  // Meals
+  const meals = document.createElement("div");
+  meals.className = "panel";
+  meals.innerHTML = `
+    <h2><span class="dot" style="background:var(--meals)"></span> Meals cooked today: <b id="meals-val">${fmtNum(day.meals)}</b></h2>
+    <div class="quick-row">
+      <button class="primary" id="meals-plus">+1 meal</button>
+      <button id="meals-minus">−1</button>
+      <button id="meals-set">Set exact…</button>
+    </div>
+  `;
+  meals.querySelector("#meals-plus").addEventListener("click", () => addMeals(1));
+  meals.querySelector("#meals-minus").addEventListener("click", () => addMeals(-1));
+  meals.querySelector("#meals-set").addEventListener("click", () => {
+    const v = prompt("Set total meals cooked today:", day.meals);
+    if (v !== null) {
+      const n = Math.max(0, Number(v) || 0);
+      day.meals = n; saveState();
+      meals.querySelector("#meals-val").textContent = fmtNum(day.meals);
+    }
+  });
+  root.append(meals);
+
+  // Elevation
+  const elev = document.createElement("div");
+  elev.className = "panel";
+  elev.innerHTML = `
+    <h2><span class="dot" style="background:var(--elev)"></span> Elevation today: <b id="elev-val">${fmtNum(day.elevationFt)}</b> ft</h2>
+    <div class="row">
+      <input type="number" min="1" id="elev-input" placeholder="feet" inputmode="numeric" />
+      <button class="primary" id="elev-add">Add</button>
+    </div>
+    <div class="quick-row">
+      <button data-add="100">+100</button>
+      <button data-add="500">+500</button>
+      <button data-add="1000">+1,000</button>
+      <button data-add="2000">+2,000</button>
+    </div>
+  `;
+  elev.querySelector("#elev-add").addEventListener("click", () => {
+    const n = Number(elev.querySelector("#elev-input").value || 0);
+    if (n) addElevation(n);
+    elev.querySelector("#elev-input").value = "";
+  });
+  elev.querySelectorAll("[data-add]").forEach(b => {
+    b.addEventListener("click", () => addElevation(Number(b.dataset.add)));
+  });
+  root.append(elev);
+
+  // local helpers tied to refreshing this view
+  function addPushups(n) {
+    const dn = ensureDay(todayISO());
+    dn.pushups = Math.max(0, Number(dn.pushups || 0) + n);
+    saveState();
+    push.querySelector("#push-val").textContent = fmtNum(dn.pushups);
+    showToast(`Pushups: ${fmtNum(dn.pushups)}`);
+  }
+  function addMeals(n) {
+    const dn = ensureDay(todayISO());
+    dn.meals = Math.max(0, Number(dn.meals || 0) + n);
+    saveState();
+    meals.querySelector("#meals-val").textContent = fmtNum(dn.meals);
+  }
+  function addElevation(n) {
+    const dn = ensureDay(todayISO());
+    dn.elevationFt = Math.max(0, Number(dn.elevationFt || 0) + n);
+    saveState();
+    elev.querySelector("#elev-val").textContent = fmtNum(dn.elevationFt);
+    showToast(`Elev: +${fmtNum(n)} ft`);
+  }
+
+  return root;
+}
+
+/* ---------- Days screen ---------- */
+function renderDays() {
+  const root = document.createElement("div");
+
+  const head = document.createElement("div");
+  head.className = "panel";
+  head.innerHTML = `
+    <h2>All Days</h2>
+    <div class="row">
+      <input type="date" id="add-date" value="${todayISO()}" />
+      <button class="primary" id="add-day">Edit / add this date</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Tap any logged day below to edit it.</div>
+  `;
+  head.querySelector("#add-day").addEventListener("click", () => {
+    const d = head.querySelector("#add-date").value;
+    if (d) openDayEditor(d);
+  });
+  root.append(head);
+
+  const list = document.createElement("div");
+  list.className = "panel";
+  list.innerHTML = `<h2>Logged days (${Object.keys(state.days).length})</h2>`;
+
+  const dates = Object.keys(state.days).sort().reverse();
+  if (dates.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "tiny muted";
+    empty.textContent = "No days logged yet. Use Today to log activity, or import a CSV in Settings.";
+    list.append(empty);
+  } else {
+    for (const dt of dates) {
+      const d = state.days[dt];
+      const row = document.createElement("div");
+      row.className = "day-row";
+      const kbTot = kbDayTotal(d);
+      row.innerHTML = `
+        <div>
+          <div class="date">${dt}</div>
+          <div class="summary">
+            ${fmtNum(d.pushups)} pushups · ${fmtNum(kbTot)} kb lbs · ${fmtNum(d.meals)} meals · ${fmtNum(d.elevationFt)} ft
+          </div>
+        </div>
+        <div>›</div>
+      `;
+      row.addEventListener("click", () => openDayEditor(dt));
+      list.append(row);
+    }
+  }
+  root.append(list);
+  return root;
+}
+
+/* ---------- Day editor modal ---------- */
+function openDayEditor(dateISO) {
+  const day = ensureDay(dateISO);
+  const m = document.getElementById("modal");
+  m.innerHTML = `
+    <h3>Edit ${dateISO}</h3>
+    <div class="field">
+      <div class="field-label">Pushups</div>
+      <input type="number" id="ed-push" min="0" value="${day.pushups || 0}" inputmode="numeric"/>
+    </div>
+    <div class="field">
+      <div class="field-label">Kettlebell — total lbs</div>
+      <input type="number" id="ed-kb" min="0" value="${kbDayTotal(day)}" inputmode="numeric"/>
+      <div class="tiny muted" style="margin-top:4px">
+        Editing the total here clears any per-set log for the day.
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label">Meals cooked</div>
+      <input type="number" id="ed-meals" min="0" value="${day.meals || 0}" inputmode="numeric"/>
+    </div>
+    <div class="field">
+      <div class="field-label">Elevation (ft)</div>
+      <input type="number" id="ed-elev" min="0" value="${day.elevationFt || 0}" inputmode="numeric"/>
+    </div>
+    <div class="actions">
+      <button class="danger" id="ed-delete">Delete day</button>
+      <div class="row" style="gap:8px">
+        <button id="ed-cancel">Cancel</button>
+        <button class="primary" id="ed-save">Save</button>
+      </div>
+    </div>
+  `;
+  openModal();
+
+  m.querySelector("#ed-cancel").addEventListener("click", closeModal);
+  m.querySelector("#ed-delete").addEventListener("click", () => {
+    if (confirm(`Delete all data for ${dateISO}?`)) {
+      delete state.days[dateISO];
+      saveState();
+      closeModal();
+      render();
+      showToast("Day deleted");
+    }
+  });
+  m.querySelector("#ed-save").addEventListener("click", () => {
+    const newKb = Number(m.querySelector("#ed-kb").value || 0);
+    const oldKb = kbDayTotal(day);
+    day.pushups = Math.max(0, Number(m.querySelector("#ed-push").value || 0));
+    day.meals = Math.max(0, Number(m.querySelector("#ed-meals").value || 0));
+    day.elevationFt = Math.max(0, Number(m.querySelector("#ed-elev").value || 0));
+    if (newKb !== oldKb) {
+      day.kbSets = []; // editing total wipes set log
+      day.kbLbs = Math.max(0, newKb);
+    } else {
+      recomputeKb(day);
+    }
+    saveState();
+    closeModal();
+    render();
+    showToast("Saved");
+  });
+}
+
+function openModal() { document.getElementById("modal-backdrop").classList.add("open"); }
+function closeModal() { document.getElementById("modal-backdrop").classList.remove("open"); document.getElementById("modal").innerHTML = ""; }
+document.getElementById("modal-backdrop").addEventListener("click", e => {
+  if (e.target.id === "modal-backdrop") closeModal();
+});
+
+/* ---------- Settings ---------- */
+function renderSettings() {
+  const root = document.createElement("div");
+
+  // Goals
+  const goals = document.createElement("div");
+  goals.className = "panel";
+  goals.innerHTML = `
+    <h2>Goal Targets</h2>
+    <div class="grid" style="grid-template-columns: 1fr 1fr; gap:10px;">
+      <div>
+        <div class="field-label">Pushups</div>
+        <input type="number" id="g-push" min="0" value="${state.goals.pushups}" inputmode="numeric"/>
+      </div>
+      <div>
+        <div class="field-label">Kettlebell (lbs)</div>
+        <input type="number" id="g-kb" min="0" value="${state.goals.kettlebellLbs}" inputmode="numeric"/>
+      </div>
+      <div>
+        <div class="field-label">Meals</div>
+        <input type="number" id="g-meals" min="0" value="${state.goals.meals}" inputmode="numeric"/>
+      </div>
+      <div>
+        <div class="field-label">Elevation (ft)</div>
+        <input type="number" id="g-elev" min="0" value="${state.goals.elevationFt}" inputmode="numeric"/>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="g-save">Save goals</button>
+    </div>
+  `;
+  goals.querySelector("#g-save").addEventListener("click", () => {
+    state.goals.pushups       = Math.max(0, Number(goals.querySelector("#g-push").value || 0));
+    state.goals.kettlebellLbs = Math.max(0, Number(goals.querySelector("#g-kb").value || 0));
+    state.goals.meals         = Math.max(0, Number(goals.querySelector("#g-meals").value || 0));
+    state.goals.elevationFt   = Math.max(0, Number(goals.querySelector("#g-elev").value || 0));
+    saveState(); render();
+    showToast("Goals updated");
+  });
+  root.append(goals);
+
+  // Window
+  const win = document.createElement("div");
+  win.className = "panel";
+  win.innerHTML = `
+    <h2>Goal Window</h2>
+    <div class="grid" style="grid-template-columns: 1fr 1fr; gap:10px;">
+      <div>
+        <div class="field-label">Start</div>
+        <input type="date" id="w-start" value="${state.settings.windowStart}"/>
+      </div>
+      <div>
+        <div class="field-label">End</div>
+        <input type="date" id="w-end" value="${state.settings.windowEnd}"/>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="w-save">Save window</button>
+    </div>
+  `;
+  win.querySelector("#w-save").addEventListener("click", () => {
+    state.settings.windowStart = win.querySelector("#w-start").value || state.settings.windowStart;
+    state.settings.windowEnd   = win.querySelector("#w-end").value || state.settings.windowEnd;
+    saveState(); render();
+    showToast("Window updated");
+  });
+  root.append(win);
+
+  // Defaults
+  const def = document.createElement("div");
+  def.className = "panel";
+  def.innerHTML = `
+    <h2>Batch Defaults</h2>
+    <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div>
+        <div class="field-label">Pushups / batch</div>
+        <input type="number" id="def-push" min="1" value="${state.settings.defaultPushupBatch}" inputmode="numeric"/>
+      </div>
+      <div>
+        <div class="field-label">KB weight (lbs)</div>
+        <input type="number" id="def-kb" min="1" value="${state.settings.defaultKbWeight}" inputmode="numeric"/>
+      </div>
+      <div>
+        <div class="field-label">KB reps / batch</div>
+        <input type="number" id="def-kb-reps" min="1" value="${state.settings.defaultKbBatchReps}" inputmode="numeric"/>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="def-save">Save defaults</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">These are the values pre-filled on the Today screen. You can also edit them inline there.</div>
+  `;
+  def.querySelector("#def-save").addEventListener("click", () => {
+    state.settings.defaultKbWeight     = Math.max(0, Number(def.querySelector("#def-kb").value || 0));
+    state.settings.defaultKbBatchReps  = Math.max(0, Number(def.querySelector("#def-kb-reps").value || 0));
+    state.settings.defaultPushupBatch  = Math.max(0, Number(def.querySelector("#def-push").value || 0));
+    saveState(); showToast("Saved");
+  });
+  root.append(def);
+
+  // CSV
+  const csv = document.createElement("div");
+  csv.className = "panel";
+  csv.innerHTML = `
+    <h2>CSV Import / Export</h2>
+    <details style="margin-bottom:10px">
+      <summary>CSV format</summary>
+      <pre style="white-space:pre-wrap;font-size:12px;background:var(--panel-2);padding:10px;border-radius:8px;border:1px solid var(--line);margin-top:8px">date,kettlebell_lbs,pushups,elevation_ft,meals
+2026-01-02,1400,75,0,1
+2026-01-03,2100,120,800,2</pre>
+      <div class="tiny muted">
+        Header row required. <b>date</b> is YYYY-MM-DD.
+        <b>kettlebell_lbs</b> = total weight lifted that day (weight × reps, summed).
+        <b>meals</b> = number of meals cooked (1 per meal).
+        Importer also accepts column names like "kettlebell weight", "pushup", "feet of elevation".
+        Missing columns treated as 0. Importing a date overwrites that day.
+      </div>
+    </details>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <input type="file" id="csv-file" accept=".csv,text/csv" style="flex:1; padding: 8px;"/>
+      <button class="primary" id="csv-import">Import</button>
+      <button id="csv-export">Export CSV</button>
+    </div>
+    <div class="tiny muted" style="margin-top:6px">Append mode: existing days are overwritten by the imported row.</div>
+  `;
+  csv.querySelector("#csv-import").addEventListener("click", () => {
+    const f = csv.querySelector("#csv-file").files[0];
+    if (!f) { showToast("Pick a file first"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const n = importCSV(reader.result);
+        saveState(); render();
+        showToast(`Imported ${n} day${n===1?"":"s"}`);
+      } catch (e) {
+        alert("CSV import failed: " + e.message);
+      }
+    };
+    reader.readAsText(f);
+  });
+  csv.querySelector("#csv-export").addEventListener("click", () => exportCSV());
+  root.append(csv);
+
+  // Backup / danger
+  const danger = document.createElement("div");
+  danger.className = "panel";
+  danger.innerHTML = `
+    <h2>Backup &amp; Danger Zone</h2>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button id="json-export">Export JSON backup</button>
+      <input type="file" id="json-file" accept=".json,application/json" style="flex:1;padding:8px"/>
+      <button id="json-import">Restore JSON</button>
+      <button id="reseed">Re-seed bundled CSV</button>
+      <button class="danger" id="wipe">Erase all data</button>
+    </div>
+  `;
+  danger.querySelector("#json-export").addEventListener("click", () => {
+    download("goal-tracker-backup.json", JSON.stringify(state, null, 2), "application/json");
+  });
+  danger.querySelector("#json-import").addEventListener("click", () => {
+    const f = danger.querySelector("#json-file").files[0];
+    if (!f) { showToast("Pick a file first"); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        state = {
+          goals:    { ...DEFAULT_STATE.goals,    ...(parsed.goals    || {}) },
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          days:     { ...(parsed.days || {}) }
+        };
+        saveState(); render();
+        showToast("Restored");
+      } catch(e) { alert("Restore failed: " + e.message); }
+    };
+    reader.readAsText(f);
+  });
+  danger.querySelector("#reseed").addEventListener("click", () => {
+    if (confirm("Replace your logged days with the bundled CSV seed (your original 117 days)? Goals and settings are kept.")) {
+      state.days = structuredClone(SEED_DAYS);
+      saveState(); render();
+      showToast("Re-seeded");
+    }
+  });
+  danger.querySelector("#wipe").addEventListener("click", () => {
+    if (confirm("Erase ALL goals, settings, and logged days? This cannot be undone.")) {
+      state = structuredClone(DEFAULT_STATE);
+      state.days = {}; // empty, not seeded
+      saveState(); render();
+      showToast("Wiped");
+    }
+  });
+  root.append(danger);
+
+  return root;
+}
+
+/* -------------------- CSV -------------------- */
+function importCSV(text) {
+  // Tolerant CSV parser (handles quoted commas, CRLF, trailing newline).
+  const rows = parseCSV(text);
+  if (rows.length === 0) throw new Error("Empty file");
+  const headerRaw = rows[0].map(s => s.trim().toLowerCase());
+  // tolerate variants of column names
+  const findCol = (...candidates) => {
+    for (const c of candidates) {
+      const i = headerRaw.indexOf(c);
+      if (i !== -1) return i;
+    }
+    // looser substring match
+    for (let i = 0; i < headerRaw.length; i++) {
+      for (const c of candidates) {
+        if (headerRaw[i].includes(c)) return i;
+      }
+    }
+    return -1;
+  };
+  const idx = {
+    date:    findCol("date"),
+    kb:      findCol("pounds lifted", "pounds_lifted", "kettlebell_lbs", "kettlebell", "kb_lbs", "kb", "kettlebell weight"),
+    pushups: findCol("push ups", "pushups", "pushup", "push_ups"),
+    elev:    findCol("feet of elevation", "elevation_ft", "elevation", "feet", "elev"),
+    meals:   findCol("meals", "meal", "means"), // tolerate user's typo "means"
+  };
+  if (idx.date === -1) throw new Error("Missing 'date' column");
+
+  let count = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.length === 0 || (r.length === 1 && r[0] === "")) continue;
+    const dateStr = (r[idx.date] || "").trim();
+    const date = normalizeDate(dateStr);
+    if (!date) continue;
+    // Skip totally empty rows (no values in any data column)
+    const allEmpty = ["pushups","kb","meals","elev"].every(k => {
+      if (idx[k] === -1) return true;
+      const v = (r[idx[k]] || "").trim();
+      return v === "";
+    });
+    if (allEmpty) continue;
+
+    const day = ensureDay(date);
+    if (idx.pushups !== -1) day.pushups     = Math.max(0, Number(r[idx.pushups] || 0));
+    if (idx.kb     !== -1)  { day.kbLbs     = Math.max(0, Number(r[idx.kb] || 0)); day.kbSets = []; }
+    if (idx.meals  !== -1)  day.meals       = Math.max(0, Number(r[idx.meals] || 0));
+    if (idx.elev   !== -1)  day.elevationFt = Math.max(0, Number(r[idx.elev] || 0));
+    count++;
+  }
+  return count;
+}
+
+// Accept "YYYY-MM-DD" or "M/D/YY" or "M/D/YYYY"
+function normalizeDate(s) {
+  if (!s) return null;
+  s = s.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) {
+    let [, mo, d, y] = m;
+    if (y.length === 2) y = (Number(y) >= 70 ? "19" : "20") + y;
+    return `${y}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  }
+  return null;
+}
+
+function parseCSV(text) {
+  const out = [];
+  let row = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQ) {
+      if (c === '"') {
+        if (text[i+1] === '"') { cur += '"'; i++; }
+        else inQ = false;
+      } else cur += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ",") { row.push(cur); cur = ""; }
+      else if (c === "\n") { row.push(cur); out.push(row); row = []; cur = ""; }
+      else if (c === "\r") { /* ignore */ }
+      else cur += c;
+    }
+  }
+  if (cur.length > 0 || row.length > 0) { row.push(cur); out.push(row); }
+  return out;
+}
+
+function exportCSV() {
+  const dates = Object.keys(state.days).sort();
+  // user-specified column order: date, kettlebell_lbs, pushups, elevation_ft, meals
+  const header = "date,kettlebell_lbs,pushups,elevation_ft,meals";
+  const lines = [header];
+  for (const d of dates) {
+    const day = state.days[d];
+    lines.push([d, kbDayTotal(day), day.pushups || 0, day.elevationFt || 0, day.meals || 0].join(","));
+  }
+  download("goal-tracker.csv", lines.join("\n") + "\n", "text/csv");
+}
+
+function download(name, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
+}
+
+/* -------------------- Boot -------------------- */
+render();
+</script>
+</body>
+</html>
